@@ -1,0 +1,207 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Parameters:
+  Maintainer:
+    Type: String
+    Description: The maintainer of the stack
+    Default: Soumyadip_Chatterjee
+
+Resources:
+  ## VPC
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: "10.0.0.0/16"
+      Tags: 
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-vpc"
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  ## SUBNETS     
+  PublicSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      AvailabilityZone: "us-east-1a"
+      CidrBlock: "10.0.0.0/18"
+      MapPublicIpOnLaunch: true
+      Tags: 
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-subnet1"
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  PublicSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      AvailabilityZone: "us-east-1b"
+      CidrBlock: "10.0.64.0/18"
+      MapPublicIpOnLaunch: true
+      Tags: 
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-subnet2"
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  ## INTERNET GATEWAY
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: 
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-igw"
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  GatewayToInternet:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref VPC
+      InternetGatewayId: !Ref InternetGateway 
+
+  ## PUBLIC ROUTING
+  PublicRouteTable1:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags: 
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-public-rt1" 
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  PublicRoute1:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayToInternet
+    Properties:
+      RouteTableId: !Ref PublicRouteTable1
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetRouteTableAssociation1:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet1
+      RouteTableId: !Ref PublicRouteTable1
+
+  PublicRouteTable2:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags: 
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-public-rt1" 
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  PublicRoute2:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayToInternet
+    Properties:
+      RouteTableId: !Ref PublicRouteTable2
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetRouteTableAssociation2:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet2
+      RouteTableId: !Ref PublicRouteTable2
+
+  ## SECURITY GROUP
+  EC2SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: "Allow SSH and traffic from specific subnets"
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: "0.0.0.0/0"
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: "0.0.0.0/0"
+        - IpProtocol: -1
+          CidrIp: "0.0.0.0/0"
+      Tags:
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-sg"
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  ## EC2 INSTANCE
+  EC2Instance1:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t2.micro  # Free tier eligible
+      ImageId: !Sub "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"  # Latest Amazon Linux 2023 AMI
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeviceIndex: "0"
+          SubnetId: !Ref PublicSubnet1
+          GroupSet:
+            - !Ref EC2SecurityGroup
+      IamInstanceProfile: !Ref IAMInstanceProfile
+      UserData: 
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          yum update -y
+          yum install -y httpd
+          systemctl start httpd
+          systemctl enable httpd
+          echo "Hello from Region us-east-1a" > /var/www/html/index.html
+      Tags:
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-instance1"
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  EC2Instance2:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t2.micro  # Free tier eligible
+      ImageId: !Sub "resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"  # Latest Amazon Linux 2023 AMI
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeviceIndex: "0"
+          SubnetId: !Ref PublicSubnet2
+          GroupSet:
+            - !Ref EC2SecurityGroup
+      IamInstanceProfile: !Ref IAMInstanceProfile
+      UserData: 
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          yum update -y
+          yum install -y httpd
+          systemctl start httpd
+          systemctl enable httpd
+          echo "Hello from Region us-east-1b" > /var/www/html/index.html
+      Tags:
+        - Key: "Name"
+          Value: "cmtr-9a81a0f7-instance2"
+        - Key: "Maintainer"
+          Value: !Ref Maintainer
+
+  IAMRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: "cmtr-9a81a0f7-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+
+  IAMInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: "cmtr-9a81a0f7-profile"
+      Roles:
+        - !Ref IAMRole

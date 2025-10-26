@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Adds IAM users to an existing group and assigns EC2 full access using AWS managed policy.
+
+Resources:
+  IAMGroup:
+    Type: AWS::IAM::Group
+    Properties:
+      GroupName: cmtr-9a81a0f7-iam-gvc-group-developers
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonEC2FullAccess
+
+  UserDev0:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: cmtr-9a81a0f7-iam-gvc-user-dev-0
+      Groups:
+        - !Ref IAMGroup
+
+  UserDev1:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: cmtr-9a81a0f7-iam-gvc-user-dev-1
+      Groups:
+        - !Ref IAMGroup
+
+  UserDev2:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: cmtr-9a81a0f7-iam-gvc-user-dev-2
+      Groups:
+        - !Ref IAMGroup
+
+Outputs:
+  ExportsStackName:
+    Value: !Ref "AWS::StackName"
+    Export:
+      Name: !Sub "ExportsStackName-${AWS::StackName}"
+  IAMGroupName:
+    Value: !Ref IAMGroup
+  User0Name:
+    Value: !Ref UserDev0
+  User1Name:
+    Value: !Ref UserDev1
+  User2Name:
+    Value: !Ref UserDev2
